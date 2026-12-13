@@ -443,14 +443,32 @@ PanelWindow {
     opacity: body.opacity
     color: Util.alpha(Commons.Color.background, 0.35)
     radius: Math.round(window.slotSize * 0.2)
-    x: window.vertical ? body.x + window.leftInset : body.x - past
-    y: window.vertical ? body.y - past : body.y + window.topInset + inset
-    width: window.vertical ? window.slotSize : body.width + past * 2
-    // geovane: at the bottom the shelf runs down to the screen edge, its lower
-    // corners past it, so it sits flat on the edge with the icons where they were.
-    height: window.vertical ? body.height + past * 2
-      : window.position === "bottom" ? window.height - y + radius
-      : window.slotSize - inset * 2
+    // geovane: the shelf sits flat on the screen edge the dock is on, its
+    // corners on that side past the edge, with the icons where they were.
+    // "size": "full" in shell.json's dock section (the dock menu's Size > Full
+    // width, or Full height on a side) also stretches it along the whole edge,
+    // its other corners past the screen too, like a taskbar. "compact", the
+    // default, keeps it around the icons.
+    readonly property bool fullWidth: !!window.dock && !!window.dock.dockConfig && window.dock.dockConfig.size === "full"
+    // Where the shelf would sit by itself, across the edge (a, depth) and
+    // along it (b, length).
+    readonly property int baseX: window.vertical ? body.x + window.leftInset : body.x - past
+    readonly property int baseY: window.vertical ? body.y - past : body.y + window.topInset + inset
+    readonly property int baseWidth: window.vertical ? window.slotSize : body.width + past * 2
+    readonly property int baseHeight: window.vertical ? body.height + past * 2 : window.slotSize - inset * 2
+
+    x: window.position === "left" ? -radius
+      : window.position === "right" ? baseX
+      : fullWidth ? -radius : baseX
+    y: window.position === "top" ? -radius
+      : window.position === "bottom" ? baseY
+      : fullWidth ? -radius : baseY
+    width: window.position === "left" ? baseX + baseWidth + radius
+      : window.position === "right" ? window.width - baseX + radius
+      : fullWidth ? window.width + radius * 2 : baseWidth
+    height: window.position === "top" ? baseY + baseHeight + radius
+      : window.position === "bottom" ? window.height - baseY + radius
+      : fullWidth ? window.height + radius * 2 : baseHeight
   }
 
   Item {
@@ -940,6 +958,18 @@ PanelWindow {
         onTriggered: window.openSubmenu = "background"
       }
 
+      // geovane: Size submenu, "size" in shell.json's dock section.
+      PopupMenuRow {
+        id: sizeRow
+        visible: window.settingsMenu
+        text: "Size"
+        submenu: true
+        submenuBefore: window.submenuBefore
+        highlighted: window.openSubmenu === "size"
+        onHoveredChanged: if (hovered) window.openSubmenu = "size"
+        onTriggered: window.openSubmenu = "size"
+      }
+
       PopupMenuRow {
         visible: menu.hasEntry && menu.running
         text: Commons.I18n.t("dock.newWindow")
@@ -987,6 +1017,7 @@ PanelWindow {
       : window.openSubmenu === "layout" ? layoutRow
       : window.openSubmenu === "visibility" ? visibilityRow
       : window.openSubmenu === "background" ? backgroundRow
+      : window.openSubmenu === "size" ? sizeRow
       : null
 
     visible: menu.visible && window.settingsMenu && !!row
@@ -1068,6 +1099,24 @@ PanelWindow {
           checked: !!window.dock && window.dock.background === modelData[0]
           onTriggered: {
             Util.execDetached("omarchy-dock background " + modelData[0])
+            window.closeMenu()
+          }
+        }
+      }
+
+      // geovane: Compact keeps the shelf around the icons; Full width (Full
+      // height on a side) runs it along the whole screen edge.
+      Repeater {
+        model: [["compact", "Compact"], ["full", window.vertical ? "Full height" : "Full width"]]
+
+        delegate: PopupMenuRow {
+          required property var modelData
+
+          visible: window.openSubmenu === "size"
+          text: modelData[1]
+          checked: (shelf.fullWidth ? "full" : "compact") === modelData[0]
+          onTriggered: {
+            Util.execDetached("f=\"${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/shell.json\"; t=$(mktemp) && jq --indent 2 '.dock.size = \"" + modelData[0] + "\" | del(.dock.fullWidth)' \"$f\" > \"$t\" && cat \"$t\" > \"$f\"; rm -f \"$t\"")
             window.closeMenu()
           }
         }

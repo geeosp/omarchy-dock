@@ -16,6 +16,12 @@ made with `omarchy plugin clone omarchy.dock` and kept as a git repository.
   so the dock reads its section of `~/.config/omarchy/shell.json` (pins,
   position, visibility, background) and follows changes to it (`Dock.qml`).
 
+- **Flat on the edge:** the shelf (the background behind the icons) sits
+  flat against the screen edge the dock is on, on any edge (`DockWindow.qml`).
+- **Size:** the dock menu has **Size → Compact | Full width** (Full height on
+  a side). Full runs the shelf along the whole edge, like a taskbar. Saved as
+  `"size": "compact" | "full"` in `shell.json`'s dock section.
+
 Each change is marked with a `geovane:` comment.
 
 ## Branches
