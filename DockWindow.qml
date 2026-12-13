@@ -446,7 +446,11 @@ PanelWindow {
     x: window.vertical ? body.x + window.leftInset : body.x - past
     y: window.vertical ? body.y - past : body.y + window.topInset + inset
     width: window.vertical ? window.slotSize : body.width + past * 2
-    height: window.vertical ? body.height + past * 2 : window.slotSize - inset * 2
+    // geovane: at the bottom the shelf runs down to the screen edge, its lower
+    // corners past it, so it sits flat on the edge with the icons where they were.
+    height: window.vertical ? body.height + past * 2
+      : window.position === "bottom" ? window.height - y + radius
+      : window.slotSize - inset * 2
   }
 
   Item {
