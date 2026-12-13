@@ -22,8 +22,37 @@ Item {
   // index and launching as Omarchy's dock.
   AppLibrary { id: ownAppLibrary }
   readonly property var appLibrary: shell && shell.appLibrary ? shell.appLibrary : ownAppLibrary
-  readonly property var dockConfig: shell && shell.shellConfig && shell.shellConfig.dock ? shell.shellConfig.dock : ({})
-  readonly property var defaultDockConfig: shell && shell.defaultsConfig && shell.defaultsConfig.dock ? shell.defaultsConfig.dock : ({})
+  // geovane: a cloned plugin isn't handed shellConfig, so the dock settings
+  // (pins, position, visibility, background) are read from shell.json here,
+  // and followed as `omarchy dock` or the dock itself saves them.
+  property var fileDockConfig: ({})
+  property var fileDefaultDockConfig: ({})
+  function parseDock(text) {
+    try {
+      var parsed = JSON.parse(text)
+      return parsed && typeof parsed.dock === "object" && parsed.dock ? parsed.dock : ({})
+    } catch (e) {
+      return null
+    }
+  }
+  FileView {
+    path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/omarchy/shell.json"
+    watchChanges: true
+    onFileChanged: reload()
+    onLoaded: {
+      var dock = root.parseDock(text())
+      if (dock) root.fileDockConfig = dock
+    }
+  }
+  FileView {
+    path: (Quickshell.env("OMARCHY_PATH") || "/usr/share/omarchy") + "/config/omarchy/shell.json"
+    onLoaded: {
+      var dock = root.parseDock(text())
+      if (dock) root.fileDefaultDockConfig = dock
+    }
+  }
+  readonly property var dockConfig: shell && shell.shellConfig && shell.shellConfig.dock ? shell.shellConfig.dock : fileDockConfig
+  readonly property var defaultDockConfig: shell && shell.defaultsConfig && shell.defaultsConfig.dock ? shell.defaultsConfig.dock : fileDefaultDockConfig
   readonly property string position: DockModel.normalizePosition(dockConfig.position)
   readonly property bool vertical: DockModel.isVertical(position)
   readonly property string visibility: DockModel.normalizeVisibility(dockConfig.visibility, dockConfig.autohide)
