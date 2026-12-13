@@ -376,10 +376,13 @@ PanelWindow {
 
     readonly property int margin: Math.round((window.slotSize + window.gap) / 2)
     readonly property int depth: window.tucked ? (window.gap + Style.spacing.xxs) * 2 : window.gap + window.slotSize + margin
-    readonly property int length: (window.vertical ? body.height : body.width) + margin * 2
+    // geovane: the zone runs the whole screen edge, tucked and out, so the dock
+    // comes out from anywhere along it and stays out while the pointer is in
+    // that band, not only around the icons.
+    readonly property int length: window.vertical ? window.height : window.width
 
-    x: window.position === "left" ? 0 : window.position === "right" ? window.width - depth : body.x - margin
-    y: window.position === "top" ? 0 : window.position === "bottom" ? window.height - depth : body.y - margin
+    x: window.position === "left" ? 0 : window.position === "right" ? window.width - depth : 0
+    y: window.position === "top" ? 0 : window.position === "bottom" ? window.height - depth : 0
     width: window.vertical ? depth : length
     height: window.vertical ? length : depth
 
