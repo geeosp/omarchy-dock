@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import qs.Commons
+import qs.services
 import "DockModel.js" as DockModel
 
 // An app dock: pinned apps, running apps, and a grid of every app. A floating
@@ -16,7 +17,11 @@ Item {
   property var shell: null
   property var manifest: null
 
-  readonly property var appLibrary: shell ? shell.appLibrary : null
+  // geovane: a cloned plugin isn't handed the shell's app library, so it would
+  // fall back to Qt's plain icon lookup. Keep one of our own for the same icon
+  // index and launching as Omarchy's dock.
+  AppLibrary { id: ownAppLibrary }
+  readonly property var appLibrary: shell && shell.appLibrary ? shell.appLibrary : ownAppLibrary
   readonly property var dockConfig: shell && shell.shellConfig && shell.shellConfig.dock ? shell.shellConfig.dock : ({})
   readonly property var defaultDockConfig: shell && shell.defaultsConfig && shell.defaultsConfig.dock ? shell.defaultsConfig.dock : ({})
   readonly property string position: DockModel.normalizePosition(dockConfig.position)
