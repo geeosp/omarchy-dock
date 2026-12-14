@@ -335,7 +335,12 @@ PanelWindow {
   // Kept clear of the bar's reserved edge, without reserving one of its own:
   // floating windows go where they are put.
   exclusionMode: ExclusionMode.Normal
-  exclusiveZone: 0
+  // geovane: a dock set to Always reserves its depth along its edge, as the
+  // bar does, so windows tile beside it instead of going behind it. Hidden or
+  // first-app docks still reserve nothing, and a fullscreen window still
+  // covers it.
+  readonly property bool reserving: !!dock && dock.visibility === "always" && window.present && !window.autohide
+  exclusiveZone: reserving ? window.slotSize + window.gap : 0
 
   anchors {
     top: window.position !== "bottom"
