@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "id": "geovane.dock",
-  "name": "My Dock",
+  "name": "Geovane Dock",
   "version": "1.0.0",
-  "author": "Omarchy",
-  "description": "App dock shown on floating workspaces",
+  "author": "Geovane Pereira (fork of Omarchy dock)",
+  "description": "Omarchy dock fork: full-edge reveal, flat shelf, Size menu, reserved space when always shown",
   "kinds": [
     "service"
   ],
