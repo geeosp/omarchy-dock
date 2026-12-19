@@ -1124,10 +1124,16 @@ PanelWindow {
     }
   }
 
+  WindowMemory {
+    id: windowMemory
+    host: window
+  }
+
   // geovane: thumbnails of the hovered app's windows.
   WindowPreviews {
     id: previews
     host: window
+    memory: windowMemory
     onDismissed: if (window.autohide) hideTimer.restart()
   }
 

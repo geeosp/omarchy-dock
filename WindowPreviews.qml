@@ -15,6 +15,8 @@ BorderSurface {
 
   // The DockWindow this belongs to.
   required property var host
+  // Pictures of windows that can't be captured now (WindowMemory.qml).
+  required property var memory
   // The app shown, as its key in the dock, and its slot.
   property string key: ""
   property Item slot: null
@@ -221,10 +223,27 @@ BorderSurface {
           width: parent.width - root.tilePadding * 2
           height: root.thumbHeight
 
-          // Stands in until the window has drawn, or if it can't be captured.
+          // The window as last seen, until it is captured live, which it can't
+          // be while it is off the screen.
+          ShaderEffect {
+            readonly property var picture: {
+              var revision = root.memory.revision
+              return root.memory.find(tile.modelData)
+            }
+            readonly property real ratio: picture ? picture.ratio : 1
+            property var source: picture ? picture.source : null
+
+            id: remembered
+            anchors.centerIn: parent
+            visible: !capture.hasContent && !!picture && picture.ready
+            width: Math.min(parent.width, parent.height * ratio)
+            height: width / ratio
+          }
+
+          // Stands in for a window not seen yet.
           Image {
             anchors.centerIn: parent
-            visible: !capture.hasContent
+            visible: !capture.hasContent && !remembered.visible
             width: root.host.iconSize
             height: width
             sourceSize: Qt.size(width * 2, height * 2)

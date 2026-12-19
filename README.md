@@ -33,6 +33,10 @@ made with `omarchy plugin clone omarchy.dock` and kept as a git repository.
 - **Window previews:** resting on a running app shows live thumbnails of its
   windows, minimized ones included. A click brings a window forward; its cross
   or a middle click closes it (`WindowPreviews.qml`).
+  Hyprland can't capture a window wholly off the screen, as in the scrolling
+  layout, so those show a small picture of the window as it was last seen. It is
+  taken as the window gets or loses the focus or changes its title, never in the
+  background (`WindowMemory.qml`).
 - **Same click for every app:** clicking a running app brings its windows
   forward in turn, the terminal included, which in Omarchy's dock opens a new
   window each time (`X-Omarchy-Dock-Click=new`). Middle click, or the app's
