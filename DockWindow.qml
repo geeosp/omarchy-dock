@@ -635,7 +635,7 @@ PanelWindow {
     readonly property int pills: Math.max(1, Math.min(3, windows))
     readonly property int margin: Math.max(1, Math.round(window.iconInset / 6))
     readonly property int pillDepth: Math.max(2, Math.round(window.slotSize * 0.055))
-    property real light: pressed ? 0.07 : focused && hovered ? 0.21 : focused ? 0.17 : hovered ? 0.13 : windows > 0 ? 0.09 : 0
+    property real light: pressed ? 0.12 : focused && hovered ? 0.35 : focused ? 0.3 : hovered ? 0.21 : windows > 0 ? 0.15 : 0
 
     visible: window.win11
     x: window.leftInset + margin
