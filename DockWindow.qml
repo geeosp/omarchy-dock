@@ -87,11 +87,21 @@ PanelWindow {
   readonly property int slotSize: iconSize + iconInset * 2
   readonly property int leftInset: position === "left" ? gap : 0
   readonly property int topInset: position === "top" ? gap : 0
+  // geovane: how app buttons are drawn, "style" in shell.json's dock section
+  // (the dock menu's Style): "win7", the default, or "win11".
+  readonly property bool win11: !!dock && !!dock.dockConfig && dock.dockConfig.style === "win11"
+
+  // geovane: saves one of the dock's own settings, which omarchy-dock doesn't
+  // know, in shell.json's dock section.
+  function saveSetting(key, value) {
+    Util.execDetached("f=\"${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/shell.json\"; t=$(mktemp) && jq --indent 2 '.dock." + key + " = \"" + value + "\" | del(.dock.fullWidth)' \"$f\" > \"$t\" && cat \"$t\" > \"$f\"; rm -f \"$t\"")
+  }
+
   // An app that is starting pulses down to this.
   readonly property real pulseOpacity: 0.7
   // Room inward of the dock for its menus: the tallest, the apps button's,
-  // has five rows.
-  readonly property int popupRoom: Style.spacing.popupRowHeight * 5 + Style.spacing.sm * 2 + Style.normalBorderWidth * 2 + gap * 2
+  // has six rows (geovane: with Size and Style).
+  readonly property int popupRoom: Style.spacing.popupRowHeight * 6 + Style.spacing.sm * 2 + Style.normalBorderWidth * 2 + gap * 2
   // A submenu opens beside the menu, which a vertical dock needs the width for.
   // It is as wide as the widest choice any of the submenus holds, so none is
   // clipped by the window, and the window does not resize as one opens.
@@ -608,6 +618,59 @@ PanelWindow {
     }
   }
 
+  // geovane: a button as on the Windows 11 taskbar: nothing at rest, a soft
+  // rounded tile under the pointer or behind the focused app, and a pill on
+  // the screen edge side, short and gray for a running app, long and in the
+  // theme's accent for the focused one.
+  component Win11Button: Item {
+    id: tile
+
+    property bool hovered: false
+    property bool pressed: false
+    property bool running: false
+    property bool focused: false
+    readonly property int margin: Math.max(1, Math.round(window.iconInset / 6))
+    readonly property int pillDepth: Math.max(2, Math.round(window.slotSize * 0.055))
+    property real pillLength: Math.round(window.slotSize * (focused ? 0.3 : 0.11))
+    property real light: pressed ? 0.07 : focused && hovered ? 0.16 : focused ? 0.12 : hovered ? 0.1 : 0
+
+    visible: window.win11
+    x: window.leftInset + margin
+    y: window.topInset + margin
+    width: window.slotSize - margin * 2
+    height: window.slotSize - margin * 2
+
+    Behavior on light { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
+    Behavior on pillLength { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
+
+    Rectangle {
+      anchors.fill: parent
+      radius: Math.round(window.slotSize * 0.1)
+      color: Util.alpha(Commons.Color.bar.text, tile.light)
+      border.width: 1
+      border.color: Util.alpha(Commons.Color.bar.text, tile.light * 0.6)
+    }
+
+    Rectangle {
+      readonly property int inset: 1
+
+      width: window.vertical ? tile.pillDepth : tile.pillLength
+      height: window.vertical ? tile.pillLength : tile.pillDepth
+      radius: tile.pillDepth / 2
+      x: window.position === "left" ? inset
+        : window.position === "right" ? tile.width - width - inset
+        : (tile.width - width) / 2
+      y: window.position === "top" ? inset
+        : window.position === "bottom" ? tile.height - height - inset
+        : (tile.height - height) / 2
+      color: tile.focused ? Commons.Color.accent : Util.alpha(Commons.Color.bar.text, 0.6)
+      opacity: tile.running ? 1 : 0
+
+      Behavior on color { ColorAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
+      Behavior on opacity { NumberAnimation { duration: Style.duration(150); easing.type: Easing.OutCubic } }
+    }
+  }
+
   component AppsSlot: Slot {
     id: appsSlot
 
@@ -684,6 +747,11 @@ PanelWindow {
       if (window.dock) window.dock.openApps()
     }
 
+    Win11Button {
+      hovered: appsSlot.hovered
+      pressed: appsSlot.pressed
+    }
+
     // A grid of app squares reads as "all apps" in any icon theme. Drawn
     // rather than taken from a font, so its edges stay crisp on the
     // transparent dock and it fills its slot like the app icons beside it.
@@ -692,8 +760,9 @@ PanelWindow {
       y: window.topInset + window.iconInset
       width: window.iconSize
       height: window.iconSize
-      scale: appsSlot.hovered ? 1.15 : 1
-      transformOrigin: window.popOrigin
+      // geovane: Windows 11 icons don't pop; they shrink a little when pressed.
+      scale: window.win11 ? (appsSlot.pressed ? 0.88 : 1) : appsSlot.hovered ? 1.15 : 1
+      transformOrigin: window.win11 ? Item.Center : window.popOrigin
 
       Behavior on scale { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
 
@@ -731,6 +800,9 @@ PanelWindow {
     readonly property var modelData: window.dock ? window.dock.itemFor(key) : null
     readonly property bool launching: !!window.dock && window.dock.isLaunching(key)
     readonly property bool lifted: window.dragIndex === index
+    // geovane: whether the app has a window open, minimized ones included.
+    readonly property bool running: !!modelData && modelData.windows.length > 0
+    readonly property bool focused: !!modelData && modelData.windows.some(function(open) { return open.toplevel.activated })
     property point pressPoint
     property bool dragged: false
     property real pulse: 1
@@ -813,6 +885,86 @@ PanelWindow {
       else window.dock.activate(appSlot.modelData)
     }
 
+    Win11Button {
+      hovered: appSlot.hovered || appSlot.lifted
+      pressed: appSlot.pressed && !appSlot.lifted
+      running: appSlot.running
+      focused: appSlot.focused
+      transform: Translate {
+        x: window.vertical ? 0 : appSlot.displayedShift
+        y: window.vertical ? appSlot.displayedShift : 0
+      }
+    }
+
+    // geovane: an app with a window open sits on a glass button, as on the
+    // Windows 7 taskbar: a light rim, a gloss over its top half, brighter
+    // under the pointer and brightest for the focused app. One with several
+    // windows shows the edges of more buttons stacked behind it.
+    Item {
+      id: glass
+
+      readonly property int margin: Math.max(1, Math.round(window.iconInset / 6))
+      readonly property int corner: Math.max(2, Math.round(window.slotSize * 0.07))
+      readonly property int stacked: appSlot.modelData ? Math.min(2, Math.max(0, appSlot.modelData.windows.length - 1)) : 0
+      readonly property int stackStep: Math.max(2, Math.round(window.slotSize * 0.05))
+      // How lit the glass is.
+      property real light: appSlot.focused ? 1 : appSlot.hovered ? 0.75 : 0.45
+
+      x: window.leftInset + margin
+      y: window.topInset + margin
+      width: window.slotSize - margin * 2
+      height: window.slotSize - margin * 2
+      opacity: appSlot.running ? 1 : 0
+      visible: opacity > 0 && !window.win11
+      transform: Translate {
+        x: window.vertical ? 0 : appSlot.displayedShift
+        y: window.vertical ? appSlot.displayedShift : 0
+      }
+
+      Behavior on opacity { NumberAnimation { duration: Style.duration(150); easing.type: Easing.OutCubic } }
+      Behavior on light { NumberAnimation { duration: Style.duration(150); easing.type: Easing.OutCubic } }
+
+      // The buttons behind, of which only the right edge shows.
+      Repeater {
+        model: glass.stacked
+
+        delegate: Item {
+          required property int index
+
+          x: glass.width - (glass.stacked - index) * glass.stackStep
+          width: glass.stackStep
+          height: glass.height
+          clip: true
+
+          Rectangle {
+            x: parent.width - width
+            width: glass.width
+            height: parent.height
+            radius: glass.corner
+            color: Qt.rgba(1, 1, 1, 0.10 * glass.light)
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.45 * glass.light)
+          }
+        }
+      }
+
+      Rectangle {
+        width: glass.width - glass.stacked * glass.stackStep
+        height: glass.height
+        radius: glass.corner
+        border.width: 1
+        border.color: Qt.rgba(1, 1, 1, 0.65 * glass.light)
+        // The gloss ends on a hard line halfway down, and the glass lights up
+        // again toward the bottom.
+        gradient: Gradient {
+          GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.42 * glass.light) }
+          GradientStop { position: 0.48; color: Qt.rgba(1, 1, 1, 0.20 * glass.light) }
+          GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.08 * glass.light) }
+          GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0.26 * glass.light) }
+        }
+      }
+    }
+
     // Apps are drawn in full, running or not, and one that is starting pulses.
     AppIcon {
       x: window.leftInset + window.iconInset
@@ -825,8 +977,10 @@ PanelWindow {
         x: window.vertical ? 0 : appSlot.displayedShift
         y: window.vertical ? appSlot.displayedShift : 0
       }
-      scale: appSlot.lifted || appSlot.hovered ? 1.15 : 1
-      transformOrigin: window.popOrigin
+      scale: appSlot.lifted ? 1.15
+        : window.win11 ? (appSlot.pressed ? 0.88 : 1)
+        : appSlot.hovered ? 1.15 : 1
+      transformOrigin: window.win11 ? Item.Center : window.popOrigin
 
       Behavior on scale { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
     }
@@ -977,6 +1131,18 @@ PanelWindow {
         onTriggered: window.openSubmenu = "size"
       }
 
+      // geovane: Style submenu, "style" in shell.json's dock section.
+      PopupMenuRow {
+        id: styleRow
+        visible: window.settingsMenu
+        text: "Style"
+        submenu: true
+        submenuBefore: window.submenuBefore
+        highlighted: window.openSubmenu === "style"
+        onHoveredChanged: if (hovered) window.openSubmenu = "style"
+        onTriggered: window.openSubmenu = "style"
+      }
+
       PopupMenuRow {
         visible: menu.hasEntry && menu.running
         text: Commons.I18n.t("dock.newWindow")
@@ -1025,6 +1191,7 @@ PanelWindow {
       : window.openSubmenu === "visibility" ? visibilityRow
       : window.openSubmenu === "background" ? backgroundRow
       : window.openSubmenu === "size" ? sizeRow
+      : window.openSubmenu === "style" ? styleRow
       : null
 
     visible: menu.visible && window.settingsMenu && !!row
@@ -1123,7 +1290,24 @@ PanelWindow {
           text: modelData[1]
           checked: (shelf.fullWidth ? "full" : "compact") === modelData[0]
           onTriggered: {
-            Util.execDetached("f=\"${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/shell.json\"; t=$(mktemp) && jq --indent 2 '.dock.size = \"" + modelData[0] + "\" | del(.dock.fullWidth)' \"$f\" > \"$t\" && cat \"$t\" > \"$f\"; rm -f \"$t\"")
+            window.saveSetting("size", modelData[0])
+            window.closeMenu()
+          }
+        }
+      }
+
+      // geovane: how the app buttons are drawn.
+      Repeater {
+        model: [["win7", "Windows 7"], ["win11", "Windows 11"]]
+
+        delegate: PopupMenuRow {
+          required property var modelData
+
+          visible: window.openSubmenu === "style"
+          text: modelData[1]
+          checked: (window.win11 ? "win11" : "win7") === modelData[0]
+          onTriggered: {
+            window.saveSetting("style", modelData[0])
             window.closeMenu()
           }
         }
