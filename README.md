@@ -21,6 +21,9 @@ made with `omarchy plugin clone omarchy.dock` and kept as a git repository.
 - **Size:** the dock menu has **Size → Compact | Full width** (Full height on
   a side). Full runs the shelf along the whole edge, like a taskbar. Saved as
   `"size": "compact" | "full"` in `shell.json`'s dock section.
+- **Always means always:** with visibility set to Always, the dock also stays
+  out beside a maximized window. Only a fullscreen window covers it
+  (`DockWindow.qml`).
 
 Each change is marked with a `geovane:` comment.
 

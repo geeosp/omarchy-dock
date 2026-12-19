@@ -69,9 +69,11 @@ PanelWindow {
   // stays while the pointer, a menu, or a drag still needs it. As it comes, the
   // dock stays out on an empty workspace, where it is the way to start
   // something, and hides once the workspace has a window. It can also be set to
-  // stay out always or to hide always. A maximized window hides it either way,
-  // so it can still be called up.
-  readonly property bool autohide: !!dock && (dock.visibility === "hidden" || fullscreenMode === 1 || (dock.visibility === "first-app" && occupied))
+  // stay out always or to hide always. A maximized window hides a first-app
+  // dock too, so it can still be called up.
+  // geovane: a dock set to Always stays out beside a maximized window, which
+  // Hyprland fits into the space the dock reserves.
+  readonly property bool autohide: !!dock && (dock.visibility === "hidden" || (dock.visibility === "first-app" && (occupied || fullscreenMode === 1)))
   property bool revealed: false
   readonly property bool menuOpen: menuItem !== null || settingsMenu
   readonly property bool tucked: autohide && !(revealed || menuOpen || dragging || movingDock || holdOpen || insertIndex >= 0)
