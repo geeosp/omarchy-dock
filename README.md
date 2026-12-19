@@ -30,6 +30,9 @@ made with `omarchy plugin clone omarchy.dock` and kept as a git repository.
   open apps, stronger for the hovered or focused one. Saved as
   `"style": "original" | "win7" | "win11"` in `shell.json`'s dock section; `win7` is the
   default.
+- **Window previews:** resting on a running app shows live thumbnails of its
+  windows, minimized ones included. A click brings a window forward; its cross
+  or a middle click closes it (`WindowPreviews.qml`).
 - **Same click for every app:** clicking a running app brings its windows
   forward in turn, the terminal included, which in Omarchy's dock opens a new
   window each time (`X-Omarchy-Dock-Click=new`). Middle click, or the app's

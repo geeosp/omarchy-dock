@@ -104,7 +104,7 @@ PanelWindow {
     value: window.joined && window.present ? body.width + Style.spacing.md * 2 : 0
   }
   readonly property bool menuOpen: menuItem !== null || settingsMenu
-  readonly property bool tucked: autohide && !(revealed || menuOpen || dragging || movingDock || holdOpen || insertIndex >= 0)
+  readonly property bool tucked: autohide && !(revealed || menuOpen || previews.key !== "" || dragging || movingDock || holdOpen || insertIndex >= 0)
   readonly property bool contentShown: shown && !tucked
 
   readonly property int gap: Style.spacing.xs
@@ -135,7 +135,8 @@ PanelWindow {
   readonly property real pulseOpacity: 0.7
   // Room inward of the dock for its menus: the tallest, the apps button's,
   // has six rows (geovane: with Size and Style).
-  readonly property int popupRoom: Style.spacing.popupRowHeight * 6 + Style.spacing.sm * 2 + Style.normalBorderWidth * 2 + gap * 2
+  // geovane: or the window previews, when those are taller.
+  readonly property int popupRoom: Math.max(previews.room, Style.spacing.popupRowHeight * 6 + Style.spacing.sm * 2 + Style.normalBorderWidth * 2 + gap * 2)
   // A submenu opens beside the menu, which a vertical dock needs the width for.
   // It is as wide as the widest choice any of the submenus holds, so none is
   // clipped by the window, and the window does not resize as one opens.
@@ -414,6 +415,7 @@ PanelWindow {
     Region { item: window.shown && window.autohide ? edgeTrigger : null }
     Region { item: menu.visible ? menu : null }
     Region { item: submenu.visible ? submenu : null }
+    Region { item: previews.visible ? previews : null }
   }
 
   onAutohideChanged: window.revealed = false
@@ -423,7 +425,7 @@ PanelWindow {
     // Long enough to cross a gap between the edge and the icons, no longer.
     interval: 150
     onTriggered: {
-      if (!bodyHover.hovered && !edgeHover.hovered && !window.menuOpen && !window.dragging && !window.movingDock && !window.holdOpen) window.revealed = false
+      if (!bodyHover.hovered && !edgeHover.hovered && !window.menuOpen && previews.key === "" && !window.dragging && !window.movingDock && !window.holdOpen) window.revealed = false
     }
   }
 
@@ -898,7 +900,12 @@ PanelWindow {
       return appSlot.mapToItem(body, event.x, event.y)
     }
 
+    // geovane: resting on a running app shows its windows; a press puts them
+    // away.
+    onHoveredChanged: previews.slotHovered(appSlot, key, hovered)
+
     mouse.onPressed: function(event) {
+      previews.dismiss()
       appSlot.dragged = false
       if (event.button === Qt.LeftButton) appSlot.pressPoint = appSlot.bodyPoint(event)
     }
@@ -1115,6 +1122,13 @@ PanelWindow {
       easing.type: Easing.OutCubic
       onFinished: previous.source = ""
     }
+  }
+
+  // geovane: thumbnails of the hovered app's windows.
+  WindowPreviews {
+    id: previews
+    host: window
+    onDismissed: if (window.autohide) hideTimer.restart()
   }
 
   BorderSurface {
