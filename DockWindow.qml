@@ -619,19 +619,21 @@ PanelWindow {
   }
 
   // geovane: a button as on the Windows 11 taskbar: nothing at rest, a soft
-  // rounded tile under the pointer or behind the focused app, and a pill on
-  // the screen edge side, short and gray for a running app, long and in the
-  // theme's accent for the focused one.
+  // rounded tile under the pointer or behind the focused app, and on the screen
+  // edge side a pill for each open window, up to three: short and gray, or long
+  // and in the theme's accent for the focused window.
   component Win11Button: Item {
     id: tile
 
     property bool hovered: false
     property bool pressed: false
-    property bool running: false
-    property bool focused: false
+    property int windows: 0
+    // Which window is focused, or -1.
+    property int focusedWindow: -1
+    readonly property bool focused: focusedWindow >= 0
+    readonly property int pills: Math.max(1, Math.min(3, windows))
     readonly property int margin: Math.max(1, Math.round(window.iconInset / 6))
     readonly property int pillDepth: Math.max(2, Math.round(window.slotSize * 0.055))
-    property real pillLength: Math.round(window.slotSize * (focused ? 0.3 : 0.11))
     property real light: pressed ? 0.07 : focused && hovered ? 0.16 : focused ? 0.12 : hovered ? 0.1 : 0
 
     visible: window.win11
@@ -641,7 +643,6 @@ PanelWindow {
     height: window.slotSize - margin * 2
 
     Behavior on light { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
-    Behavior on pillLength { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
 
     Rectangle {
       anchors.fill: parent
@@ -651,23 +652,39 @@ PanelWindow {
       border.color: Util.alpha(Commons.Color.bar.text, tile.light * 0.6)
     }
 
-    Rectangle {
+    Grid {
       readonly property int inset: 1
 
-      width: window.vertical ? tile.pillDepth : tile.pillLength
-      height: window.vertical ? tile.pillLength : tile.pillDepth
-      radius: tile.pillDepth / 2
+      columns: window.vertical ? 1 : tile.pills
+      spacing: tile.pillDepth
       x: window.position === "left" ? inset
         : window.position === "right" ? tile.width - width - inset
-        : (tile.width - width) / 2
+        : Math.round((tile.width - width) / 2)
       y: window.position === "top" ? inset
         : window.position === "bottom" ? tile.height - height - inset
-        : (tile.height - height) / 2
-      color: tile.focused ? Commons.Color.accent : Util.alpha(Commons.Color.bar.text, 0.6)
-      opacity: tile.running ? 1 : 0
+        : Math.round((tile.height - height) / 2)
+      opacity: tile.windows > 0 ? 1 : 0
 
-      Behavior on color { ColorAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
       Behavior on opacity { NumberAnimation { duration: Style.duration(150); easing.type: Easing.OutCubic } }
+
+      Repeater {
+        model: tile.pills
+
+        delegate: Rectangle {
+          required property int index
+          // A focused window past the third lights the last pill.
+          readonly property bool lit: tile.focused && index === Math.min(tile.focusedWindow, tile.pills - 1)
+          property real length: Math.round(window.slotSize * (lit ? 0.3 : 0.11))
+
+          width: window.vertical ? tile.pillDepth : length
+          height: window.vertical ? length : tile.pillDepth
+          radius: tile.pillDepth / 2
+          color: lit ? Commons.Color.accent : Util.alpha(Commons.Color.bar.text, 0.6)
+
+          Behavior on length { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
+          Behavior on color { ColorAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
+        }
+      }
     }
   }
 
@@ -888,8 +905,8 @@ PanelWindow {
     Win11Button {
       hovered: appSlot.hovered || appSlot.lifted
       pressed: appSlot.pressed && !appSlot.lifted
-      running: appSlot.running
-      focused: appSlot.focused
+      windows: appSlot.modelData ? appSlot.modelData.windows.length : 0
+      focusedWindow: appSlot.modelData ? appSlot.modelData.windows.findIndex(function(open) { return open.toplevel.activated }) : -1
       transform: Translate {
         x: window.vertical ? 0 : appSlot.displayedShift
         y: window.vertical ? appSlot.displayedShift : 0

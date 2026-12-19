@@ -261,6 +261,10 @@ Item {
     var monitor = Hyprland.focusedMonitor
     var workspaceId = monitor && monitor.activeWorkspace ? monitor.activeWorkspace.id : -1
     var mode = root.appLibrary ? root.appLibrary.dockClickMode(item.key) : ""
+    // geovane: an app that asks for a new window on every click, as the
+    // terminal does, brings its windows forward like any other. A middle click
+    // or the menu opens a new one.
+    if (mode === "new") mode = ""
     var index = DockModel.pickClickWindow(mode, item.windows.map(function(window) {
       return { workspaceId: window.workspaceId, minimized: window.minimized, activated: window.toplevel.activated }
     }), workspaceId)

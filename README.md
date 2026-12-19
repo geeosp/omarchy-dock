@@ -23,10 +23,15 @@ made with `omarchy plugin clone omarchy.dock` and kept as a git repository.
   `"size": "compact" | "full"` in `shell.json`'s dock section.
 - **Style:** the dock menu has **Style → Windows 7 | Windows 11**. Windows 7
   puts running apps on glass buttons, stacked when an app has several windows.
-  Windows 11 marks them with a pill, long and in the theme's accent for the
-  focused app, with a soft tile behind the focused or hovered one. Saved as
+  Windows 11 marks them with a pill for each window, up to three, long and in
+  the theme's accent for the focused window, with a soft tile behind the
+  focused or hovered app. Saved as
   `"style": "win7" | "win11"` in `shell.json`'s dock section; `win7` is the
   default.
+- **Same click for every app:** clicking a running app brings its windows
+  forward in turn, the terminal included, which in Omarchy's dock opens a new
+  window each time (`X-Omarchy-Dock-Click=new`). Middle click, or the app's
+  menu, opens a new window (`Dock.qml`).
 - **Always means always:** with visibility set to Always, the dock also stays
   out beside a maximized window. Only a fullscreen window covers it
   (`DockWindow.qml`).
