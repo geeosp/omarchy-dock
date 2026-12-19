@@ -6,12 +6,21 @@
   "author": "Geovane Pereira (fork of Omarchy dock)",
   "description": "Omarchy dock fork: full-edge reveal, flat shelf, Size menu, reserved space when always shown",
   "kinds": [
-    "service"
+    "service",
+    "bar-widget"
   ],
   "entryPoints": {
-    "service": "Dock.qml"
+    "service": "Dock.qml",
+    "barWidget": "DockSpace.qml"
   },
   "omarchy": {
     "clonedFrom": "omarchy.dock"
+  },
+  "barWidget": {
+    "displayName": "Dock space",
+    "description": "Keeps the dock's place in a bar along the bottom",
+    "category": "Compositor",
+    "allowMultiple": false,
+    "defaultSection": "center"
   }
 }

@@ -15,7 +15,9 @@ import "DockModel.js" as DockModel
 // back to a workspace that shows it.
 PanelWindow {
   id: window
-  visible: window.present
+  // geovane: joined to the bar, the dock maps once the bar has kept a place for
+  // it, so it lands on top of the bar.
+  visible: window.present && (!window.joined || !!window.space || window.spaceLate)
   // Right-to-left languages read this window mirrored.
   Binding { target: window.contentItem; property: "LayoutMirroring.enabled"; value: Commons.I18n.rightToLeft }
   Binding { target: window.contentItem; property: "LayoutMirroring.childrenInherit"; value: true }
@@ -73,8 +75,34 @@ PanelWindow {
   // dock too, so it can still be called up.
   // geovane: a dock set to Always stays out beside a maximized window, which
   // Hyprland fits into the space the dock reserves.
-  readonly property bool autohide: !!dock && (dock.visibility === "hidden" || (dock.visibility === "first-app" && (occupied || fullscreenMode === 1)))
+  readonly property bool autohide: !joined && !!dock && (dock.visibility === "hidden" || (dock.visibility === "first-app" && (occupied || fullscreenMode === 1)))
   property bool revealed: false
+  // geovane: with the bar along the bottom too, the two are one: the dock sits
+  // on the bar, always out, without a shelf or a reserved edge of its own, and
+  // follows the place the bar keeps for it (DockSpace.qml).
+  readonly property bool joined: position === "bottom" && barEdge === "bottom"
+  // Found once the bar has settled: the dock sizes the place, which lays the
+  // bar out again.
+  property var space: null
+  readonly property var spaceNames: (dock ? dock.spaces : []).map(function(space) { return space ? space.screenName : "" })
+  onSpaceNamesChanged: Qt.callLater(window.findSpace)
+  function findSpace() {
+    var at = window.screen ? window.spaceNames.indexOf(window.screen.name) : -1
+    window.space = at >= 0 ? window.dock.spaces[at] : null
+  }
+  // A bar without the place for the dock gets it in the middle.
+  property bool spaceLate: false
+  Timer {
+    interval: 3000
+    running: window.joined && !window.space
+    onTriggered: window.spaceLate = true
+  }
+  Binding {
+    target: window.space
+    when: !!window.space
+    property: "reserved"
+    value: window.joined && window.present ? body.width + Style.spacing.md * 2 : 0
+  }
   readonly property bool menuOpen: menuItem !== null || settingsMenu
   readonly property bool tucked: autohide && !(revealed || menuOpen || dragging || movingDock || holdOpen || insertIndex >= 0)
   readonly property bool contentShown: shown && !tucked
@@ -198,7 +226,7 @@ PanelWindow {
   // left, top, right, bottom.
   function origin() {
     var reserved = monitor && monitor.lastIpcObject && monitor.lastIpcObject.reserved ? monitor.lastIpcObject.reserved : [0, 0, 0, 0]
-    var left = reserved[0] || 0, top = reserved[1] || 0, right = reserved[2] || 0, bottom = reserved[3] || 0
+    var left = reserved[0] || 0, top = reserved[1] || 0, right = reserved[2] || 0, bottom = window.joined ? 0 : reserved[3] || 0
     var x = window.position === "right" ? screen.width - right - window.width : left
     var y = window.position === "bottom" ? screen.height - bottom - window.height : top
     return Qt.point(x, y)
@@ -257,7 +285,10 @@ PanelWindow {
     endMove()
     window.revealed = false
   }
-  Component.onCompleted: if (dock) dock.readMode(workspaceId)
+  Component.onCompleted: {
+    applyZone()
+    if (dock) dock.readMode(workspaceId)
+  }
 
   function openMenu(item, slot) {
     window.settingsMenu = false
@@ -352,13 +383,20 @@ PanelWindow {
   WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
   // Kept clear of the bar's reserved edge, without reserving one of its own:
   // floating windows go where they are put.
-  exclusionMode: ExclusionMode.Normal
   // geovane: a dock set to Always reserves its depth along its edge, as the
   // bar does, so windows tile beside it instead of going behind it. Hidden or
   // first-app docks still reserve nothing, and a fullscreen window still
   // covers it.
   readonly property bool reserving: !!dock && dock.visibility === "always" && window.present && !window.autohide
-  exclusiveZone: reserving ? window.slotSize + window.gap : 0
+  // Joined to the bar it ignores the bar's zone, to sit on it. Set by hand, as
+  // setting a zone also sets the mode back to Normal.
+  function applyZone() {
+    if (window.joined) window.exclusionMode = ExclusionMode.Ignore
+    else window.exclusiveZone = window.reserving ? window.slotSize + window.gap : 0
+  }
+  onJoinedChanged: applyZone()
+  onReservingChanged: applyZone()
+  onSlotSizeChanged: applyZone()
 
   anchors {
     top: window.position !== "bottom"
@@ -462,7 +500,7 @@ PanelWindow {
       function onGlassyChanged() { Qt.callLater(shelf.place) }
     }
 
-    visible: on && window.present && body.tuck < window.slotSize + window.gap
+    visible: on && !window.joined && window.present && body.tuck < window.slotSize + window.gap
     opacity: body.opacity
     color: Util.alpha(Commons.Color.background, 0.35)
     radius: Math.round(window.slotSize * 0.2)
@@ -571,6 +609,7 @@ PanelWindow {
 
     x: window.position === "left" ? -tuck
       : window.position === "right" ? window.width - width + tuck
+      : window.joined && window.space ? Math.round(window.space.center - width / 2)
       : Math.round((window.width - width) / 2)
     y: window.position === "top" ? -tuck
       : window.position === "bottom" ? window.height - height + tuck
@@ -724,7 +763,8 @@ PanelWindow {
     // whole dock rather than a click. From then on the dock dims and an
     // outline shows the edge it would land on.
     mouse.onPositionChanged: function(event) {
-      if (!(appsSlot.mouse.pressedButtons & Qt.LeftButton)) return
+      // geovane: a dock joined to the bar stays with it.
+      if (window.joined || !(appsSlot.mouse.pressedButtons & Qt.LeftButton)) return
       if (!window.movingDock) {
         if (Math.hypot(event.x - appsSlot.pressPoint.x, event.y - appsSlot.pressPoint.y) < Style.space(6)) return
         window.closeMenu()
@@ -1102,7 +1142,7 @@ PanelWindow {
 
       PopupMenuRow {
         id: positionRow
-        visible: window.settingsMenu
+        visible: window.settingsMenu && !window.joined
         text: Commons.I18n.t("dock.position")
         submenu: true
         submenuBefore: window.submenuBefore
@@ -1124,7 +1164,7 @@ PanelWindow {
 
       PopupMenuRow {
         id: visibilityRow
-        visible: window.settingsMenu
+        visible: window.settingsMenu && !window.joined
         text: Commons.I18n.t("dock.visibility")
         submenu: true
         submenuBefore: window.submenuBefore
@@ -1135,7 +1175,7 @@ PanelWindow {
 
       PopupMenuRow {
         id: backgroundRow
-        visible: window.settingsMenu
+        visible: window.settingsMenu && !window.joined
         text: Commons.I18n.t("dock.background")
         submenu: true
         submenuBefore: window.submenuBefore
@@ -1147,7 +1187,7 @@ PanelWindow {
       // geovane: Size submenu, "size" in shell.json's dock section.
       PopupMenuRow {
         id: sizeRow
-        visible: window.settingsMenu
+        visible: window.settingsMenu && !window.joined
         text: "Size"
         submenu: true
         submenuBefore: window.submenuBefore

@@ -34,6 +34,14 @@ made with `omarchy plugin clone omarchy.dock` and kept as a git repository.
   forward in turn, the terminal included, which in Omarchy's dock opens a new
   window each time (`X-Omarchy-Dock-Click=new`). Middle click, or the app's
   menu, opens a new window (`Dock.qml`).
+- **Joined to the bar:** with Omarchy's bar along the bottom too, the two make
+  one bar: the dock sits on it, always out, without its own shelf, and its menu
+  keeps only Layout and Style. The plugin's bar widget (`DockSpace.qml`) is an
+  invisible place as wide as the dock, so widgets land beside the dock and never
+  under it. To set it up, put `{"id": "geovane.dock"}` in `bar.layout.center`
+  of `shell.json`, run `omarchy bar position bottom` and
+  `omarchy dock position bottom`, and make the bar as tall as the dock with
+  `size-horizontal = 51` under `[bar]` in `~/.config/omarchy/shell.toml`.
 - **Always means always:** with visibility set to Always, the dock also stays
   out beside a maximized window. Only a fullscreen window covers it
   (`DockWindow.qml`).

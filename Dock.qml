@@ -475,6 +475,16 @@ Item {
     function apps(): void { appGrid.toggle() }
   }
 
+  // geovane: the places kept for the dock in the bar, one per screen
+  // (DockSpace.qml).
+  property var spaces: []
+  function addSpace(space) {
+    if (root.spaces.indexOf(space) < 0) root.spaces = root.spaces.concat([space])
+  }
+  function removeSpace(space) {
+    root.spaces = root.spaces.filter(function(other) { return other !== space })
+  }
+
   // An app dragged out of the app grid: the grid holds the pointer and
   // reports where it is, and the dock on that screen shows where it would land.
   function dockOn(screen) {
