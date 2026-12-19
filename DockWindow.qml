@@ -618,10 +618,11 @@ PanelWindow {
     }
   }
 
-  // geovane: a button as on the Windows 11 taskbar: nothing at rest, a soft
-  // rounded tile under the pointer or behind the focused app, and on the screen
-  // edge side a pill for each open window, up to three: short and gray, or long
-  // and in the theme's accent for the focused window.
+  // geovane: a button as on the Windows 11 taskbar: nothing at rest, a faint
+  // rounded tile behind an open app, a stronger one under the pointer or behind
+  // the focused app, and on the screen edge side a pill for each open window, up
+  // to three: short and gray, or long and in the theme's accent for the focused
+  // window.
   component Win11Button: Item {
     id: tile
 
@@ -634,7 +635,7 @@ PanelWindow {
     readonly property int pills: Math.max(1, Math.min(3, windows))
     readonly property int margin: Math.max(1, Math.round(window.iconInset / 6))
     readonly property int pillDepth: Math.max(2, Math.round(window.slotSize * 0.055))
-    property real light: pressed ? 0.07 : focused && hovered ? 0.16 : focused ? 0.12 : hovered ? 0.1 : 0
+    property real light: pressed ? 0.07 : focused && hovered ? 0.21 : focused ? 0.17 : hovered ? 0.13 : windows > 0 ? 0.09 : 0
 
     visible: window.win11
     x: window.leftInset + margin

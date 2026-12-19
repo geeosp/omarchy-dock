@@ -24,8 +24,8 @@ made with `omarchy plugin clone omarchy.dock` and kept as a git repository.
 - **Style:** the dock menu has **Style → Windows 7 | Windows 11**. Windows 7
   puts running apps on glass buttons, stacked when an app has several windows.
   Windows 11 marks them with a pill for each window, up to three, long and in
-  the theme's accent for the focused window, with a soft tile behind the
-  focused or hovered app. Saved as
+  the theme's accent for the focused window, with a soft tile behind
+  open apps, stronger for the hovered or focused one. Saved as
   `"style": "win7" | "win11"` in `shell.json`'s dock section; `win7` is the
   default.
 - **Same click for every app:** clicking a running app brings its windows
