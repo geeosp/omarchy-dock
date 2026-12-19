@@ -88,13 +88,19 @@ PanelWindow {
   readonly property int leftInset: position === "left" ? gap : 0
   readonly property int topInset: position === "top" ? gap : 0
   // geovane: how app buttons are drawn, "style" in shell.json's dock section
-  // (the dock menu's Style): "win7", the default, or "win11".
-  readonly property bool win11: !!dock && !!dock.dockConfig && dock.dockConfig.style === "win11"
+  // (the dock menu's Style): "win7", the default, "win11", or "original",
+  // Omarchy's bare icons with a dot for each open window.
+  readonly property string style: {
+    var chosen = dock && dock.dockConfig ? dock.dockConfig.style : ""
+    return chosen === "win11" || chosen === "original" ? chosen : "win7"
+  }
+  readonly property bool win11: style === "win11"
 
   // geovane: saves one of the dock's own settings, which omarchy-dock doesn't
-  // know, in shell.json's dock section.
+  // know, in shell.json's dock section. The file is swapped in whole: the shell
+  // would read a half-written one and rebuild the bar and the dock.
   function saveSetting(key, value) {
-    Util.execDetached("f=\"${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/shell.json\"; t=$(mktemp) && jq --indent 2 '.dock." + key + " = \"" + value + "\" | del(.dock.fullWidth)' \"$f\" > \"$t\" && cat \"$t\" > \"$f\"; rm -f \"$t\"")
+    Util.execDetached("f=$(readlink -f \"${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/shell.json\") && t=$(mktemp \"$f.XXXXXX\") && { jq --indent 2 '.dock." + key + " = \"" + value + "\" | del(.dock.fullWidth)' \"$f\" > \"$t\" && chmod --reference=\"$f\" \"$t\" && mv \"$t\" \"$f\" || rm -f \"$t\"; }")
   }
 
   // An app that is starting pulses down to this.
@@ -622,8 +628,8 @@ PanelWindow {
   // rounded tile behind an open app, a stronger one under the pointer or behind
   // the focused app, and on the screen edge side a pill for each open window, up
   // to three: short and gray, or long and in the theme's accent for the focused
-  // window.
-  component Win11Button: Item {
+  // window. The original style has only the marks, as round dots.
+  component MarkedButton: Item {
     id: tile
 
     property bool hovered: false
@@ -634,10 +640,10 @@ PanelWindow {
     readonly property bool focused: focusedWindow >= 0
     readonly property int pills: Math.max(1, Math.min(3, windows))
     readonly property int margin: Math.max(1, Math.round(window.iconInset / 6))
-    readonly property int pillDepth: Math.max(2, Math.round(window.slotSize * 0.055))
+    readonly property int pillDepth: Math.max(2, Math.round(window.slotSize * (window.win11 ? 0.055 : 0.08)))
     property real light: pressed ? 0.12 : focused && hovered ? 0.35 : focused ? 0.3 : hovered ? 0.21 : windows > 0 ? 0.15 : 0
 
-    visible: window.win11
+    visible: window.style !== "win7"
     x: window.leftInset + margin
     y: window.topInset + margin
     width: window.slotSize - margin * 2
@@ -646,6 +652,7 @@ PanelWindow {
     Behavior on light { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
 
     Rectangle {
+      visible: window.win11
       anchors.fill: parent
       radius: Math.round(window.slotSize * 0.1)
       color: Util.alpha(Commons.Color.bar.text, tile.light)
@@ -675,7 +682,7 @@ PanelWindow {
           required property int index
           // A focused window past the third lights the last pill.
           readonly property bool lit: tile.focused && index === Math.min(tile.focusedWindow, tile.pills - 1)
-          property real length: Math.round(window.slotSize * (lit ? 0.3 : 0.11))
+          property real length: window.win11 ? Math.round(window.slotSize * (lit ? 0.3 : 0.11)) : tile.pillDepth
 
           width: window.vertical ? tile.pillDepth : length
           height: window.vertical ? length : tile.pillDepth
@@ -765,7 +772,7 @@ PanelWindow {
       if (window.dock) window.dock.openApps()
     }
 
-    Win11Button {
+    MarkedButton {
       hovered: appsSlot.hovered
       pressed: appsSlot.pressed
     }
@@ -903,7 +910,7 @@ PanelWindow {
       else window.dock.activate(appSlot.modelData)
     }
 
-    Win11Button {
+    MarkedButton {
       hovered: appSlot.hovered || appSlot.lifted
       pressed: appSlot.pressed && !appSlot.lifted
       windows: appSlot.modelData ? appSlot.modelData.windows.length : 0
@@ -933,7 +940,7 @@ PanelWindow {
       width: window.slotSize - margin * 2
       height: window.slotSize - margin * 2
       opacity: appSlot.running ? 1 : 0
-      visible: opacity > 0 && !window.win11
+      visible: opacity > 0 && window.style === "win7"
       transform: Translate {
         x: window.vertical ? 0 : appSlot.displayedShift
         y: window.vertical ? appSlot.displayedShift : 0
@@ -1316,14 +1323,14 @@ PanelWindow {
 
       // geovane: how the app buttons are drawn.
       Repeater {
-        model: [["win7", "Windows 7"], ["win11", "Windows 11"]]
+        model: [["original", "Original"], ["win7", "Windows 7"], ["win11", "Windows 11"]]
 
         delegate: PopupMenuRow {
           required property var modelData
 
           visible: window.openSubmenu === "style"
           text: modelData[1]
-          checked: (window.win11 ? "win11" : "win7") === modelData[0]
+          checked: window.style === modelData[0]
           onTriggered: {
             window.saveSetting("style", modelData[0])
             window.closeMenu()

@@ -21,12 +21,14 @@ made with `omarchy plugin clone omarchy.dock` and kept as a git repository.
 - **Size:** the dock menu has **Size → Compact | Full width** (Full height on
   a side). Full runs the shelf along the whole edge, like a taskbar. Saved as
   `"size": "compact" | "full"` in `shell.json`'s dock section.
-- **Style:** the dock menu has **Style → Windows 7 | Windows 11**. Windows 7
+- **Style:** the dock menu has **Style → Original | Windows 7 | Windows 11**.
+  Original is Omarchy's bare icons with a dot for each window, up to three, the
+  focused one in the theme's accent. Windows 7
   puts running apps on glass buttons, stacked when an app has several windows.
   Windows 11 marks them with a pill for each window, up to three, long and in
   the theme's accent for the focused window, with a soft tile behind
   open apps, stronger for the hovered or focused one. Saved as
-  `"style": "win7" | "win11"` in `shell.json`'s dock section; `win7` is the
+  `"style": "original" | "win7" | "win11"` in `shell.json`'s dock section; `win7` is the
   default.
 - **Same click for every app:** clicking a running app brings its windows
   forward in turn, the terminal included, which in Omarchy's dock opens a new
