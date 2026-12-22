@@ -628,6 +628,25 @@ PanelWindow {
       }
     }
 
+    // geovane: the wheel over the dock moves focus to the window on either side,
+    // as Super + wheel does (~/.config/hypr/bindings.lua), and just as readily:
+    // each wheel event is one window, down or right goes right, and events for
+    // 60 ms after a move are ignored, so one spin doesn't skip past several.
+    WheelHandler {
+      acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+      target: null
+      onWheel: function(event) {
+        var delta = event.angleDelta.y || event.angleDelta.x
+        if (delta === 0 || window.dragging || window.menuOpen) return
+        event.accepted = true
+        if (wheelPause.running) return
+        wheelPause.restart()
+        previews.dismiss()
+        Hyprland.dispatch("hl.dsp.focus({ direction = \"" + (delta < 0 ? "r" : "l") + "\" })")
+      }
+    }
+    Timer { id: wheelPause; interval: 60 }
+
     Grid {
       id: slots
       anchors.centerIn: parent
