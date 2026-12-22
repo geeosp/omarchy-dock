@@ -108,11 +108,18 @@ PanelWindow {
   // geovane: the window row shown while the wheel switches windows. It goes
   // 1 s after the last wheel event, or soon after the pointer leaves.
   property bool windowRow: false
-  // Where it shows: on a card above the dock (below it on a top dock), the
-  // dock left as it is, or in place of the dock's own icons. A dock on a
-  // side edge always uses the dock's place.
-  readonly property bool rowAbove: !vertical
+  // Where it shows, "windowRow" in shell.json's dock section (the dock menu's
+  // Window row): "above", the default, on a card above the dock (below it on
+  // a top dock) with the dock left as it is; "dock", in place of the dock's
+  // own icons; or "off". A dock on a side edge uses the dock's place.
+  readonly property string rowMode: {
+    var chosen = dock && dock.dockConfig ? dock.dockConfig.windowRow : ""
+    return chosen === "dock" || chosen === "off" ? chosen : "above"
+  }
+  readonly property bool rowAbove: rowMode === "above" && !vertical
+  onRowModeChanged: if (rowMode === "off") windowRow = false
   function showWindowRow() {
+    if (window.rowMode === "off") return
     if (!window.windowRow) Hyprland.refreshToplevels()
     window.windowRow = true
     rowIdle.restart()
@@ -194,9 +201,9 @@ PanelWindow {
   // An app that is starting pulses down to this.
   readonly property real pulseOpacity: 0.7
   // Room inward of the dock for its menus: the tallest, the apps button's,
-  // has six rows (geovane: with Size and Style).
+  // has seven rows (geovane: with Size, Style and Window row).
   // geovane: or the window previews, when those are taller.
-  readonly property int popupRoom: Math.max(previews.room, Style.spacing.popupRowHeight * 6 + Style.spacing.sm * 2 + Style.normalBorderWidth * 2 + gap * 2)
+  readonly property int popupRoom: Math.max(previews.room, Style.spacing.popupRowHeight * 7 + Style.spacing.sm * 2 + Style.normalBorderWidth * 2 + gap * 2)
   // A submenu opens beside the menu, which a vertical dock needs the width for.
   // It is as wide as the widest choice any of the submenus holds, so none is
   // clipped by the window, and the window does not resize as one opens.
@@ -703,15 +710,18 @@ PanelWindow {
         var delta = event.angleDelta.y || event.angleDelta.x
         if (delta === 0 || window.dragging || window.menuOpen) return
         event.accepted = true
-        if (wheelPause.running) return
-        wheelPause.restart()
+        if (wheelPause.interval > 0) {
+          if (wheelPause.running) return
+          wheelPause.restart()
+        }
         previews.dismiss()
         window.showWindowRow()
         Hyprland.dispatch("hl.dsp.focus({ direction = \"" + (delta < 0 ? "r" : "l") + "\" })")
         rowRefresh.restart()
       }
     }
-    Timer { id: wheelPause; interval: 60 }
+    // Events this long after a move are ignored; 0 lets every event move.
+    Timer { id: wheelPause; interval: 0 }
     // The scrolling layout moves windows as the focus moves; their places are
     // read again once that has settled.
     Timer { id: rowRefresh; interval: 150; onTriggered: Hyprland.refreshToplevels() }
@@ -1430,6 +1440,18 @@ PanelWindow {
         onTriggered: window.openSubmenu = "style"
       }
 
+      // geovane: Window row submenu, "windowRow" in shell.json's dock section.
+      PopupMenuRow {
+        id: windowRowRow
+        visible: window.settingsMenu
+        text: "Window row"
+        submenu: true
+        submenuBefore: window.submenuBefore
+        highlighted: window.openSubmenu === "windowRow"
+        onHoveredChanged: if (hovered) window.openSubmenu = "windowRow"
+        onTriggered: window.openSubmenu = "windowRow"
+      }
+
       PopupMenuRow {
         visible: menu.hasEntry && menu.running
         text: Commons.I18n.t("dock.newWindow")
@@ -1479,6 +1501,7 @@ PanelWindow {
       : window.openSubmenu === "background" ? backgroundRow
       : window.openSubmenu === "size" ? sizeRow
       : window.openSubmenu === "style" ? styleRow
+      : window.openSubmenu === "windowRow" ? windowRowRow
       : null
 
     visible: menu.visible && window.settingsMenu && !!row
@@ -1595,6 +1618,23 @@ PanelWindow {
           checked: window.style === modelData[0]
           onTriggered: {
             window.saveSetting("style", modelData[0])
+            window.closeMenu()
+          }
+        }
+      }
+
+      // geovane: where the window row shows while the wheel switches windows.
+      Repeater {
+        model: [["above", window.position === "top" ? "Below the dock" : "Above the dock"], ["dock", "In the dock"], ["off", "Off"]]
+
+        delegate: PopupMenuRow {
+          required property var modelData
+
+          visible: window.openSubmenu === "windowRow"
+          text: modelData[1]
+          checked: window.rowMode === modelData[0]
+          onTriggered: {
+            window.saveSetting("windowRow", modelData[0])
             window.closeMenu()
           }
         }

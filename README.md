@@ -41,15 +41,17 @@ made with `omarchy plugin clone omarchy.dock` and kept as a git repository.
   they are live too.
 - **Wheel switches windows:** scrolling over the dock moves the focus to the
   window on the right (down) or left (up), like Super + wheel in our setup: one
-  window per wheel event, ignoring events for 60 ms after each move.
+  window per wheel event, with no pause between them (`wheelPause` in
+  `DockWindow.qml` sets one).
 - **Window row:** while the wheel switches windows, a card above the dock
   (below a top dock) shows one icon per window on the workspace, in the order
   the windows stand in (left to right, floating ones last); each icon rises
   from its app to its window's place, and the dock itself stays as it is. A
   click on one brings that window forward. It goes 1 s after the last wheel
-  event, or when the pointer leaves the dock and the card. With `rowAbove`
-  off, and on a side dock, the row takes the dock's place instead and the apps
-  with nothing open fade. Super + wheel in our setup sends the custom Hyprland event
+  event, or when the pointer leaves the dock and the card. The dock menu's
+  **Window row** (`windowRow` in shell.json's dock section) chooses **Above the
+  dock**, the default, **In the dock**, where the row takes the dock's place and
+  the apps with nothing open fade, or **Off**. A side dock uses the dock's place. Super + wheel in our setup sends the custom Hyprland event
   `geovane.dock:window-row` to show it too (`DockWindow.qml`).
 - **Same click for every app:** clicking a running app brings its windows
   forward in turn, the terminal included, which in Omarchy's dock opens a new
