@@ -26,7 +26,7 @@ BorderSurface {
 
   readonly property var item: host.dock && key !== "" ? host.dock.itemFor(key) : null
   readonly property var windows: item ? item.windows : []
-  readonly property bool open: !!slot && windows.length > 0 && host.shown && !host.menuOpen && !host.dragging && !host.movingDock
+  readonly property bool open: !!slot && windows.length > 0 && host.shown && !host.menuOpen && !host.dragging && !host.movingDock && !host.windowRow
   onOpenChanged: if (!open && key !== "") dismiss()
 
   readonly property int spacing: Style.spacing.xs

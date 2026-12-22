@@ -108,13 +108,17 @@ PanelWindow {
   // geovane: the window row shown while the wheel switches windows. It goes
   // 1 s after the last wheel event, or soon after the pointer leaves.
   property bool windowRow: false
+  // Where it shows: on a card above the dock (below it on a top dock), the
+  // dock left as it is, or in place of the dock's own icons. A dock on a
+  // side edge always uses the dock's place.
+  readonly property bool rowAbove: !vertical
   function showWindowRow() {
     if (!window.windowRow) Hyprland.refreshToplevels()
     window.windowRow = true
     rowIdle.restart()
   }
   Timer { id: rowIdle; interval: 1000; onTriggered: window.windowRow = false }
-  Timer { id: rowLeave; interval: 300; onTriggered: if (!bodyHover.hovered) window.windowRow = false }
+  Timer { id: rowLeave; interval: 300; onTriggered: if (!bodyHover.hovered && !rowCardHover.hovered) window.windowRow = false }
   onMenuOpenChanged: if (menuOpen) windowRow = false
   // Super + wheel (~/.config/hypr/bindings.lua) sends this after each move,
   // so the row shows there too, on the dock of the focused monitor.
@@ -472,6 +476,7 @@ PanelWindow {
     Region { item: menu.visible ? menu : null }
     Region { item: submenu.visible ? submenu : null }
     Region { item: previews.visible ? previews : null }
+    Region { item: window.windowRow && window.rowAbove ? rowCard : null }
   }
 
   onAutohideChanged: window.revealed = false
@@ -714,7 +719,7 @@ PanelWindow {
     Grid {
       id: slots
       anchors.centerIn: parent
-      opacity: window.windowRow ? 0 : 1
+      opacity: window.windowRow && !window.rowAbove ? 0 : 1
       Behavior on opacity { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
       columns: window.vertical ? 1 : appRepeater.count + 1
 
@@ -745,15 +750,43 @@ PanelWindow {
 
       readonly property real along: window.vertical ? height : width
       readonly property int count: window.rowWindows.length
-      // Squeezed to fit when there are more windows than slots.
-      readonly property real step: count > 0 ? Math.min(window.slotSize, along / count) : window.slotSize
+      // Squeezed to fit: in the dock's place, to the dock; above it, to the
+      // screen.
+      readonly property real room: window.rowAbove ? window.width - window.gap * 4 : along
+      readonly property real step: count > 0 ? Math.min(window.slotSize, room / count) : window.slotSize
       readonly property real start: (along - step * count) / 2
+      // The card above the dock: its padding, size and place, relative to
+      // the dock.
+      readonly property real cardPadding: Style.spacing.sm
+      readonly property real cardWidth: step * count + cardPadding * 2
+      readonly property real cardHeight: window.slotSize + cardPadding * 2
+      readonly property real cardY: window.position === "top" ? height + window.gap : -window.gap - cardHeight
+      // Where a tile's slot goes on the card; a bottom dock's slots carry
+      // their gap below the icon, a top dock's above it.
+      readonly property real tileY: cardY + cardPadding - (window.position === "top" ? window.gap : 0)
+
+      BorderSurface {
+        id: rowCard
+        visible: window.rowAbove && windowRowLayer.count > 0
+        x: (windowRowLayer.width - width) / 2
+        y: windowRowLayer.cardY
+        width: windowRowLayer.cardWidth
+        height: windowRowLayer.cardHeight
+        radius: Style.cornerRadius
+        color: Commons.Color.popups.background
+        borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)
+
+        HoverHandler {
+          id: rowCardHover
+          onHoveredChanged: if (!hovered && window.windowRow && !bodyHover.hovered) rowLeave.restart()
+        }
+      }
 
       // Takes the pointer over the hidden slots, so they neither open
       // previews nor take clicks while the row is up. The wheel passes on.
       MouseArea {
         anchors.fill: parent
-        enabled: window.windowRow
+        enabled: window.windowRow && !window.rowAbove
         hoverEnabled: true
         acceptedButtons: Qt.AllButtons
       }
@@ -772,9 +805,12 @@ PanelWindow {
           readonly property real rowPlace: windowRowLayer.start + index * windowRowLayer.step - (window.slotSize - windowRowLayer.step) / 2
           property real place: window.windowRow ? rowPlace : appPlace
           Behavior on place { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
+          // Above the dock, it also rises from its app to the card.
+          property real lift: window.windowRow && window.rowAbove ? windowRowLayer.tileY : 0
+          Behavior on lift { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
 
           x: window.vertical ? 0 : place
-          y: window.vertical ? place : 0
+          y: window.vertical ? place : lift
           width: window.slotSize + (window.vertical ? window.gap : 0)
           height: window.slotSize + (window.vertical ? 0 : window.gap)
           scale: windowRowLayer.step / window.slotSize
