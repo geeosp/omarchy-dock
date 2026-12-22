@@ -65,6 +65,10 @@ made with `omarchy plugin clone omarchy.dock` and kept as a git repository.
   of `shell.json`, run `omarchy bar position bottom` and
   `omarchy dock position bottom`, and make the bar as tall as the dock with
   `size-horizontal = 51` under `[bar]` in `~/.config/omarchy/shell.toml`.
+- **Apps button can open the menu:** set `"appsButton": "menu"` in
+  `shell.json`'s dock section to have the first button toggle the shell's menu
+  (Omarchy's, or a plugin that replaces it, such as Keystroke) instead of the
+  app grid (`Dock.qml`).
 - **Always means always:** with visibility set to Always, the dock also stays
   out beside a maximized window. Only a fullscreen window covers it
   (`DockWindow.qml`).

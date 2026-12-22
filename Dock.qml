@@ -331,8 +331,14 @@ Item {
     for (var i = 0; i < windows.length; i++) windows[i].toplevel.close()
   }
 
+  // geovane: what the apps button opens, "appsButton" in shell.json's dock
+  // section: "apps", the default, Omarchy's app grid, or "menu", the shell's
+  // menu, which is whatever menu plugin replaces omarchy.menu (Keystroke, say).
+  readonly property string appsButton: dockConfig.appsButton === "menu" ? "menu" : "apps"
+
   function openApps() {
-    appGrid.open()
+    if (root.appsButton === "menu") Util.execDetached("omarchy-shell shell toggle omarchy.menu '{\"menu\":\"root\"}'")
+    else appGrid.open()
   }
 
   readonly property var pinnedKeys: root.pendingPins || DockModel.pinnedIds(root.dockConfig, root.defaultDockConfig)
