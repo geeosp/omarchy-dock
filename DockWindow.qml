@@ -104,6 +104,62 @@ PanelWindow {
     value: window.joined && window.present ? body.width + Style.spacing.md * 2 : 0
   }
   readonly property bool menuOpen: menuItem !== null || settingsMenu
+
+  // geovane: the window row shown while the wheel switches windows. It goes
+  // 1 s after the last wheel event, or soon after the pointer leaves.
+  property bool windowRow: false
+  function showWindowRow() {
+    if (!window.windowRow) Hyprland.refreshToplevels()
+    window.windowRow = true
+    rowIdle.restart()
+  }
+  Timer { id: rowIdle; interval: 1000; onTriggered: window.windowRow = false }
+  Timer { id: rowLeave; interval: 300; onTriggered: if (!bodyHover.hovered) window.windowRow = false }
+  onMenuOpenChanged: if (menuOpen) windowRow = false
+  // Super + wheel (~/.config/hypr/bindings.lua) sends this after each move,
+  // so the row shows there too, on the dock of the focused monitor.
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      if (!event || event.name !== "custom" || event.data !== "geovane.dock:window-row") return
+      if (Hyprland.focusedMonitor !== window.monitor || window.dragging || window.menuOpen) return
+      window.showWindowRow()
+      rowRefresh.restart()
+    }
+  }
+  onDraggingChanged: if (dragging) windowRow = false
+
+  // This workspace's windows that are not minimized, in the order they
+  // stand in. Places come from Hyprland's last report of each window.
+  readonly property var rowWindows: {
+    if (!window.dock) return []
+    var tops = Hyprland.toplevels.values
+    var reports = {}
+    for (var t = 0; t < tops.length; t++) reports[tops[t].address] = { toplevel: tops[t], ipc: tops[t].lastIpcObject || {} }
+    var list = []
+    var items = window.dock.items
+    for (var i = 0; i < items.length; i++) {
+      var opens = items[i].windows
+      for (var j = 0; j < opens.length; j++) {
+        var open = opens[j]
+        var report = reports[open.address]
+        if (!report || open.minimized || open.workspaceId !== window.workspaceId) continue
+        var at = report.ipc.at || [0, 0]
+        list.push({ toplevel: report.toplevel, open: open, item: items[i], appIndex: i,
+                    x: at[0], y: at[1], floating: !!report.ipc.floating })
+      }
+    }
+    list.sort(function(a, b) {
+      if (a.floating !== b.floating) return a.floating ? 1 : -1
+      return a.x !== b.x ? a.x - b.x : a.y - b.y
+    })
+    return list
+  }
+  readonly property var rowInfo: {
+    var byAddress = {}
+    for (var i = 0; i < rowWindows.length; i++) byAddress[rowWindows[i].toplevel.address] = rowWindows[i]
+    return byAddress
+  }
   readonly property bool tucked: autohide && !(revealed || menuOpen || previews.key !== "" || dragging || movingDock || holdOpen || insertIndex >= 0)
   readonly property bool contentShown: shown && !tucked
 
@@ -619,7 +675,10 @@ PanelWindow {
 
     HoverHandler {
       id: bodyHover
-      onHoveredChanged: if (!hovered && window.autohide) hideTimer.restart()
+      onHoveredChanged: {
+        if (!hovered && window.autohide) hideTimer.restart()
+        if (!hovered && window.windowRow) rowLeave.restart()
+      }
       // Only a real move clears it: the release itself reports the pointer too.
       onPointChanged: {
         if (!window.hoverStale || window.dragging) return
@@ -642,14 +701,21 @@ PanelWindow {
         if (wheelPause.running) return
         wheelPause.restart()
         previews.dismiss()
+        window.showWindowRow()
         Hyprland.dispatch("hl.dsp.focus({ direction = \"" + (delta < 0 ? "r" : "l") + "\" })")
+        rowRefresh.restart()
       }
     }
     Timer { id: wheelPause; interval: 60 }
+    // The scrolling layout moves windows as the focus moves; their places are
+    // read again once that has settled.
+    Timer { id: rowRefresh; interval: 150; onTriggered: Hyprland.refreshToplevels() }
 
     Grid {
       id: slots
       anchors.centerIn: parent
+      opacity: window.windowRow ? 0 : 1
+      Behavior on opacity { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
       columns: window.vertical ? 1 : appRepeater.count + 1
 
       AppsSlot {}
@@ -659,6 +725,87 @@ PanelWindow {
         model: window.dock ? window.dock.itemModel : null
 
         delegate: AppSlot {}
+      }
+    }
+
+    // geovane: while the wheel switches windows, the dock shows one icon per
+    // window on this workspace, in the order the windows stand in (left to
+    // right, a column's windows top to bottom, floating ones last). Each icon
+    // flies from its app's place to its window's, the apps with nothing open
+    // fade, and it all goes back once the wheel rests (1 s) or the pointer leaves.
+    // The row lies over the usual slots, which keep their room, so the bar
+    // beside a joined dock stays put.
+    Item {
+      id: windowRowLayer
+      anchors.fill: parent
+      z: 2
+      visible: window.windowRow || rowFade.running || opacity > 0
+      opacity: window.windowRow ? 1 : 0
+      Behavior on opacity { NumberAnimation { id: rowFade; duration: Style.duration(180); easing.type: Easing.OutCubic } }
+
+      readonly property real along: window.vertical ? height : width
+      readonly property int count: window.rowWindows.length
+      // Squeezed to fit when there are more windows than slots.
+      readonly property real step: count > 0 ? Math.min(window.slotSize, along / count) : window.slotSize
+      readonly property real start: (along - step * count) / 2
+
+      // Takes the pointer over the hidden slots, so they neither open
+      // previews nor take clicks while the row is up. The wheel passes on.
+      MouseArea {
+        anchors.fill: parent
+        enabled: window.windowRow
+        hoverEnabled: true
+        acceptedButtons: Qt.AllButtons
+      }
+
+      Repeater {
+        model: ScriptModel { values: window.rowWindows.map(function(entry) { return entry.toplevel }) }
+
+        delegate: Item {
+          id: rowTile
+          required property var modelData
+          required property int index
+          readonly property var entry: window.rowInfo[modelData.address] || null
+          // Where its app sits among the slots (after the app library), and
+          // where its window stands in the row.
+          readonly property real appPlace: entry ? (entry.appIndex + 1) * window.slotSize : 0
+          readonly property real rowPlace: windowRowLayer.start + index * windowRowLayer.step - (window.slotSize - windowRowLayer.step) / 2
+          property real place: window.windowRow ? rowPlace : appPlace
+          Behavior on place { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
+
+          x: window.vertical ? 0 : place
+          y: window.vertical ? place : 0
+          width: window.slotSize + (window.vertical ? window.gap : 0)
+          height: window.slotSize + (window.vertical ? 0 : window.gap)
+          scale: windowRowLayer.step / window.slotSize
+
+          readonly property bool active: !!entry && entry.open.toplevel.activated
+
+          MouseArea {
+            id: tileMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: if (rowTile.entry && window.dock) window.dock.bringForward(rowTile.entry.open)
+          }
+
+          MarkedButton {
+            hovered: tileMouse.containsMouse
+            pressed: tileMouse.pressed
+            windows: 1
+            focusedWindow: rowTile.active ? 0 : -1
+          }
+
+          AppIcon {
+            x: window.leftInset + window.iconInset
+            y: window.topInset + window.iconInset
+            width: window.iconSize
+            height: window.iconSize
+            source: window.dock && rowTile.entry ? window.dock.iconFor(rowTile.entry.item) : ""
+            scale: tileMouse.pressed ? 0.88 : 1
+            Behavior on scale { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
+          }
+        }
       }
     }
   }
